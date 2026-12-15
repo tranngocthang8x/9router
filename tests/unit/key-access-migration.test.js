@@ -51,7 +51,7 @@ describe("apiKeys access columns: upgrade from the previous schema", () => {
     const { db, adapter } = await boot();
 
     const cols = adapter.all(`PRAGMA table_info(apiKeys)`).map((c) => c.name);
-    expect(cols).toEqual(expect.arrayContaining(["accessRestricted", "accessAllow", "note"]));
+    expect(cols).toEqual(expect.arrayContaining(["accessRestricted", "accessAllow", "accessConnections", "note"]));
 
     const keys = await db.getApiKeys();
     expect(keys.map((k) => [k.id, k.name, k.isActive, k.access])).toEqual([
@@ -85,12 +85,14 @@ describe("apiKeys access columns: upgrade from the previous schema", () => {
   it("export/import round-trips access; a backup without access restores unrestricted; malformed access is refused", async () => {
     writeLegacyDb(tempDir);
     const { db } = await boot();
+    const connections = { codex: ["pro-1", "pro-2"] };
+    await db.updateApiKey("k1", { access: { restricted: false, allow: [], connections } });
     await db.updateApiKey("k1", { access: { restricted: true, allow: ["Main"] } });
     const dump = await db.exportDb();
-    expect(dump.apiKeys.find((k) => k.id === "k1").access).toEqual({ restricted: true, allow: ["Main"] });
+    expect(dump.apiKeys.find((k) => k.id === "k1").access).toEqual({ restricted: true, allow: ["Main"], connections });
 
     await db.importDb(dump);
-    expect((await db.getApiKeyById("k1")).access).toEqual({ restricted: true, allow: ["Main"] });
+    expect((await db.getApiKeyById("k1")).access).toEqual({ restricted: true, allow: ["Main"], connections });
 
     const legacy = { ...dump, apiKeys: dump.apiKeys.map(({ access, ...rest }) => rest) };
     await db.importDb(legacy);

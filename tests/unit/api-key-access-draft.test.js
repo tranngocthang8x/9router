@@ -25,6 +25,14 @@ describe("API key editor access draft", () => {
     expect(draft.allow).toEqual(["Team", "openai/gpt-4o"]);
   });
 
+  it("saves and clears account pins independently of model access", () => {
+    const pinned = { ...all, connections: { codex: ["pro-1", "pro-2"] } };
+    expect(accessPatch(all, pinned)).toEqual({ access: pinned });
+    expect(accessPatch(pinned, { ...pinned, connections: { codex: ["pro-2", "pro-1"] } })).toEqual({});
+    expect(accessPatch(pinned, { ...pinned, ...selected })).toEqual({ access: selected });
+    expect(accessPatch(pinned, { ...pinned, connections: {} })).toEqual({ access: { ...all, connections: {} } });
+  });
+
   it("handles a whole picker batch and retains the first spelling of each target", () => {
     const models = [{ value: "team" }, { value: "openai/gpt-4o" }, { value: "Review" }];
     const allow = updateSelection(["Team"], models, true);

@@ -108,9 +108,10 @@ async function probeConnection(conn, model) {
  * Probe locked Claude OAuth connections and clear locks the upstream has released.
  * @param {string} providerId - resolved provider id
  * @param {string|null} model - requested model
+ * @param {Set<string>|null} [allowedConnectionIds] - Accounts selected for the calling key
  * @returns {Promise<boolean>} true when at least one connection was unlocked
  */
-export async function recoverClaudeRateLimitLocks(providerId, model) {
+export async function recoverClaudeRateLimitLocks(providerId, model, allowedConnectionIds) {
   if (providerId !== "claude") return false;
 
   try {
@@ -121,6 +122,7 @@ export async function recoverClaudeRateLimitLocks(providerId, model) {
     }
 
     const locked = connections.filter((conn) =>
+      (!allowedConnectionIds || allowedConnectionIds.has(conn.id)) &&
       conn.authType === "oauth" && isModelLockActive(conn, model) && Number(conn.errorCode) === 429
     );
     if (locked.length === 0) return false;

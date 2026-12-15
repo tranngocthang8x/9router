@@ -87,6 +87,7 @@ export const TABLES = {
       // syncSchemaFromTables() on boot; existing rows read as unrestricted (0).
       accessRestricted: "INTEGER DEFAULT 0",
       accessAllow: "TEXT",
+      accessConnections: "TEXT", // JSON mapping of provider IDs to selected connection IDs
       note: "TEXT",
       // Per-key usage limit (USD or tokens per reset period) + expiry; null = none.
       limitType: "TEXT",

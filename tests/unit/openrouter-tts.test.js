@@ -13,6 +13,7 @@ vi.mock("@/sse/services/model.js", () => ({
   getModelInfo: async (id) => ({ provider: "openrouter", model: id.slice("openrouter/".length) }),
 }));
 vi.mock("@/sse/services/keyAccess.js", () => ({
+  getKeyAllowedConnections: async () => null,
   getKeyAccessContext: vi.fn(),
   enforceKeyAccess: vi.fn(),
 }));

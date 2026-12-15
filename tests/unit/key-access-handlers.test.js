@@ -102,7 +102,9 @@ beforeEach(() => {
 const chat = (model, k) => handleChat(post("/v1/chat/completions", { model, stream: true, messages: [{ role: "user", content: "hi" }] }, k));
 
 describe("chat (/v1/chat/completions, /v1/messages, /v1/responses all use handleChat)", () => {
-  beforeEach(() => mocks.getProviderCredentials.mockResolvedValue({ connectionId: "conn", connectionName: "mock" }));
+  beforeEach(() => {
+    mocks.getProviderCredentials.mockResolvedValue({ connectionId: "conn", connectionName: "mock" });
+  });
 
   it("unrestricted key reaches the provider for the combo and models", async () => {
     for (const m of ["Main", "openai/model-b"]) {
@@ -110,6 +112,24 @@ describe("chat (/v1/chat/completions, /v1/messages, /v1/responses all use handle
     }
     expect((await chat("openai/model-a", "sk-open")).status).toBe(500); // provider error, not a 403
   });
+  it("routes the same Codex model using the account list on each key", async () => {
+    fx.keys["sk-pro"] = { id: "pro", access: { restricted: false, allow: [], connections: { codex: ["pro-1", "pro-2"] } } };
+    fx.keys["sk-free"] = { id: "free", access: { restricted: false, allow: [], connections: { codex: ["free-1"] } } };
+    mocks.getProviderCredentials.mockImplementation(async (_provider, _excluded, _model, { allowedConnectionIds }) =>
+      allowedConnectionIds?.has("free-1") ? { connectionId: "free-1", connectionName: "Free" } : null
+    );
+
+    const model = "codex/gpt-5.4";
+    expect((await chat(model, "sk-pro")).status).toBe(404);
+    expect((await chat(model, "sk-free")).status).toBe(200);
+    expect(mocks.getProviderCredentials.mock.calls.map(([provider, , name, options]) =>
+      [provider, name, [...options.allowedConnectionIds]]
+    )).toEqual([
+      ["codex", "gpt-5.4", ["pro-1", "pro-2"]],
+      ["codex", "gpt-5.4", ["free-1"]],
+    ]);
+  });
+
   it("restricted-to-combo key: combo 200, direct member and unlisted model 403 before any credential lookup", async () => {
     expect((await chat("Main", "sk-combo")).status).toBe(200);
     vi.clearAllMocks();

@@ -143,6 +143,21 @@ describe("Codex usage lock recovery", () => {
     expect(mocks.getProviderConnections).not.toHaveBeenCalled();
   });
 
+  it("keeps a locked Pro key separate from a working Free key for the same model", async () => {
+    const pro = lockedConnection({ id: "pro-1", accessToken: "token-pro" });
+    const free = clearedConnection(lockedConnection({ id: "free-1", accessToken: "token-free" }));
+    mocks.getProviderConnections.mockResolvedValue([pro, free]);
+    mocks.getCodexUsage.mockResolvedValue({ limitReached: true });
+
+    const { getProviderCredentials } = await import("@/sse/services/auth.js");
+    const proResult = await getProviderCredentials("codex", null, MODEL, { allowedConnectionIds: new Set(["pro-1"]) });
+    const freeResult = await getProviderCredentials("codex", null, MODEL, { allowedConnectionIds: new Set(["free-1"]) });
+
+    expect(proResult).toMatchObject({ allRateLimited: true });
+    expect(freeResult).toMatchObject({ connectionId: "free-1" });
+    expect(mocks.getCodexUsage).toHaveBeenCalledExactlyOnceWith("token-pro", expect.any(Object));
+  });
+
   it("retries account selection after clearing the stale lock", async () => {
     const locked = lockedConnection();
     mocks.getProviderConnections

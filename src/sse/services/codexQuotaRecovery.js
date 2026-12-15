@@ -66,9 +66,10 @@ async function probeConnection(conn) {
  * Probe locked Codex connections and clear locks the upstream has released.
  * @param {string} providerId - resolved provider id
  * @param {string|null} model - requested model
+ * @param {Set<string>|null} [allowedConnectionIds] - Accounts selected for the calling key
  * @returns {Promise<boolean>} true when at least one connection was unlocked
  */
-export async function recoverCodexRateLimitLocks(providerId, model) {
+export async function recoverCodexRateLimitLocks(providerId, model, allowedConnectionIds) {
   if (providerId !== "codex") return false;
 
   try {
@@ -79,6 +80,7 @@ export async function recoverCodexRateLimitLocks(providerId, model) {
     }
 
     const locked = connections.filter((conn) =>
+      (!allowedConnectionIds || allowedConnectionIds.has(conn.id)) &&
       isModelLockActive(conn, model) && Number(conn.errorCode) === 429
     );
     if (locked.length === 0) return false;

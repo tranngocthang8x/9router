@@ -1,5 +1,5 @@
 import { KEY_ACCESS_UNRESTRICTED } from "@/shared/constants/keyAccess.js";
-import { normalizeAllowList } from "@/shared/utils/keyAccess.js";
+import { normalizeAllowList, normalizeConnectionPins } from "@/shared/utils/keyAccess.js";
 
 // The catalog can add or remove several targets in a single action.
 export function updateSelection(allow, models, selected) {
@@ -13,11 +13,22 @@ export function updateSelection(allow, models, selected) {
 // restricted list as deny-all; do not rewrite access on metadata-only edits.
 export function accessPatch(original, draft) {
   original ||= KEY_ACCESS_UNRESTRICTED;
-  const access = draft.restricted ? draft : KEY_ACCESS_UNRESTRICTED;
+  const access = {
+    restricted: draft.restricted,
+    allow: draft.restricted ? draft.allow : KEY_ACCESS_UNRESTRICTED.allow,
+  };
+  const previousPins = normalizeConnectionPins(original.connections);
+  const nextPins = normalizeConnectionPins(draft.connections);
+  const pinsChanged = Object.keys(previousPins).length !== Object.keys(nextPins).length
+    || Object.entries(nextPins).some(([provider, ids]) => {
+      const previousIds = previousPins[provider] || [];
+      return previousIds.length !== ids.length || ids.some((id) => !previousIds.includes(id));
+    });
+  if (pinsChanged) access.connections = nextPins;
   const unchanged = original.restricted === access.restricted
     && original.allow.length === access.allow.length
     && original.allow.every((entry, i) => entry === access.allow[i]);
-  return unchanged ? {} : { access };
+  return unchanged && !pinsChanged ? {} : { access };
 }
 
 export function keyEditPatch(key, { name, note, access, limit, expiresAt }) {
