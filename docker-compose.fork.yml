@@ -1,0 +1,14 @@
+services:
+  9router:
+    image: 9router-fork:${NINEROUTER_BUILD_REF:-local}
+    pull_policy: build
+    build:
+      context: .
+      args:
+        APP_VERSION: ${NINEROUTER_BUILD_REF:-local}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:20128/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 6
