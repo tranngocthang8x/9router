@@ -18,6 +18,7 @@ vi.mock("@/sse/services/model.js", () => ({
   getModelInfo: async (id) => ({ provider: "xai", model: id.slice(4) }),
 }));
 vi.mock("@/sse/services/keyAccess.js", () => ({
+  getKeyAllowedConnections: async () => null,
   getKeyAccessContext: vi.fn(),
   enforceKeyAccess: vi.fn(),
 }));
@@ -58,7 +59,7 @@ it("advertises the speech model and returns MP3 using the official key and endpo
   expect(response.headers.get("content-type")).toBe("audio/mpeg");
   expect(new Uint8Array(await response.arrayBuffer())).toEqual(audio);
   expect(getCredentials).toHaveBeenCalledWith(
-    "xai", expect.any(Set), "grok-tts", { authType: "apikey" }
+    "xai", expect.any(Set), "grok-tts", { authType: "apikey", allowedConnectionIds: null }
   );
   const [url, options, proxyOptions] = proxyFetch.mock.calls[0];
   expect(url).toBe("https://api.x.ai/v1/tts");

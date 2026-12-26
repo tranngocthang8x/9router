@@ -33,6 +33,7 @@ vi.mock("@/sse/services/model.js", () => ({
 }));
 
 vi.mock("@/sse/services/keyAccess.js", () => ({
+  getKeyAllowedConnections: async () => null,
   getKeyAccessContext: mocks.getKeyAccessContext,
   enforceKeyAccess: mocks.enforceKeyAccess,
 }));

@@ -20,6 +20,7 @@ import Tooltip from "./components/Tooltip";
 import SecurityWarning from "./components/SecurityWarning";
 import { KEY_ACCESS_UNRESTRICTED } from "@/shared/constants/keyAccess.js";
 import KeyAccessControls, { KeyAccessSummary } from "./components/KeyAccessControls";
+import KeyAccountPins from "./components/KeyAccountPins";
 import { keyEditPatch } from "./components/keyAccessDraft";
 import styles from "./components/KeyEditor.module.css";
 import KeyLimitFields, { limitFormFromKey, limitFormError, limitPayloadFromForm } from "./components/KeyLimitFields";
@@ -1252,6 +1253,16 @@ export default function APIPageClient({ machineId }) {
             pickerOpen={pickerOpen}
             setPickerOpen={setPickerOpen}
           />
+          {editKey && (
+            <KeyAccountPins
+              key={editKey.id}
+              connections={editAccess.connections}
+              onChange={(connections) => {
+                setEditAccess((access) => ({ ...access, connections }));
+                setEditError("");
+              }}
+            />
+          )}
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
               <label htmlFor="key-note" className="text-sm font-medium text-text-main">Note</label>

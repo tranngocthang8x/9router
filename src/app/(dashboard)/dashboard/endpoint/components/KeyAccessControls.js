@@ -45,7 +45,7 @@ export default function KeyAccessControls({ access, onChange, pickerOpen, setPic
   };
 
   const select = (models, selected) => {
-    onChange({ restricted: true, allow: updateSelection(access.allow, models, selected) });
+    onChange({ ...access, restricted: true, allow: updateSelection(access.allow, models, selected) });
   };
 
   return (

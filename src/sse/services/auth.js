@@ -35,10 +35,12 @@ function githubMonthlyResetMs(status, errorText, provider) {
  * @param {string|null} model - Model name for per-model rate limit filtering
  * @param {object} options - Optional connection selection constraints
  * @param {string} [options.authType] - Require connections of the given authentication type
+ * @param {Set<string>|null} [options.allowedConnectionIds] - Accounts selected for the calling key
  */
 export async function getProviderCredentials(provider, excludeConnectionIds = null, model = null, options = {}) {
   const credentials = await selectProviderCredentials(provider, excludeConnectionIds, model, options);
   const providerId = resolveProviderId(provider);
+  const allowedConnectionIds = options?.allowedConnectionIds;
   const recoverRateLimitLocks = RATE_LIMIT_RECOVERY[providerId];
   if (!recoverRateLimitLocks) return credentials;
 
@@ -48,12 +50,12 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
   // While another account serves the request, probe the locked ones in the
   // background (throttled per connection) so a reset is picked up without delay.
   if (!credentials?.allRateLimited) {
-    recoverRateLimitLocks(providerId, model);
+    recoverRateLimitLocks(providerId, model, allowedConnectionIds);
     return credentials;
   }
 
   // Every account is locked: wait for the probe, then select again.
-  if (!await recoverRateLimitLocks(providerId, model)) return credentials;
+  if (!await recoverRateLimitLocks(providerId, model, allowedConnectionIds)) return credentials;
   return selectProviderCredentials(provider, excludeConnectionIds, model, options);
 }
 
@@ -65,6 +67,7 @@ async function selectProviderCredentials(provider, excludeConnectionIds = null, 
   const preferredConnectionId = options?.preferredConnectionId || null;
   const requestedModel = options?.requestedModel || model;
   const requiredAuthType = options?.authType;
+  const allowedConnectionIds = options?.allowedConnectionIds;
   // Acquire mutex to prevent race conditions
   const currentMutex = selectionMutex;
   let resolveMutex;
@@ -78,6 +81,7 @@ async function selectProviderCredentials(provider, excludeConnectionIds = null, 
 
     // Inject a virtual connection for no-auth free providers (with optional proxy pool from settings)
     if (FREE_PROVIDERS[providerId]?.noAuth) {
+      if (allowedConnectionIds) return null;
       const settings = await getSettings();
       const override = (settings.providerStrategies || {})[providerId] || {};
       const strategy = override.rotateStrategy || "none";
@@ -105,9 +109,10 @@ async function selectProviderCredentials(provider, excludeConnectionIds = null, 
     }
 
     const activeConnections = await getProviderConnections({ provider: providerId, isActive: true });
-    const connections = requiredAuthType
-      ? activeConnections.filter((connection) => connection.authType === requiredAuthType)
-      : activeConnections;
+    const connections = activeConnections.filter((connection) =>
+      (!requiredAuthType || connection.authType === requiredAuthType) &&
+      (!allowedConnectionIds || allowedConnectionIds.has(connection.id))
+    );
     log.debug("AUTH", `${provider} | total connections: ${connections.length}, excludeIds: ${excludeSet.size > 0 ? [...excludeSet].join(",") : "none"}, model: ${model || "any"}`);
 
     if (connections.length === 0) {
